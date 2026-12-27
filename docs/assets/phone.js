@@ -113,17 +113,34 @@ function welcome(trouble) {
   room((trouble ? '<div class="told bad"><p>' + trouble + "</p></div>" : "") +
     "<h1>Approve from your phone</h1><p>Leave your desk while your AI works. Your phone tells you when something waits, shows you every change, and you decide there.</p>" +
     (elsewhere === "home" ? '<div class="told"><p>On an iPhone, put this page on your Home Screen first: press <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open it from there. Only then may it alert you.</p></div>' : "") +
-    "<ol><li>On your computer, open Rehearse’s review page.</li><li>Press <strong>On your phone</strong>, at the top.</li><li>Point this phone’s camera at the picture that it shows, and open the page that the camera finds.</li></ol>" +
-    '<form id="typed"><label for="code">No camera? Type the code from your computer</label><p class="muted">It stands under that picture and has 8 letters and numbers. Each one is new and works once.</p>' +
-    '<div class="row"><input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="go">Pair</button></div></form>' +
-    '<p class="muted">New to Rehearse? <a href="./">See what it does</a>.</p>');
+    "<ol><li>On the computer where your AI works, open Rehearse’s review page. Type <code>/rehearse:review</code> in your AI app (in Codex, <code>$rehearse:review</code>), or <code>rehearse review</code> in a terminal.</li><li>Press <strong>On your phone</strong>, at the top, and then <strong>Pair my phone</strong>.</li><li>Point this phone’s camera at the picture that it shows, and open the page that the camera finds.</li></ol>" +
+    '<form id="typed"><label for="code">No camera? Type or paste the code from your computer</label><p class="muted">It stands under that picture and has 8 letters and numbers. Each one is new and works once.</p>' +
+    '<div class="row"><input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>' + (navigator.clipboard && navigator.clipboard.readText ? '<button type="button" class="quiet" id="paste">Paste</button>' : "") + '<button class="go">Pair</button></div></form>' +
+    "<details><summary>Where do I get the code?</summary><p><strong>Your own computer makes it,</strong> and it stands there under the picture, with a button that copies it. To bring it here, send it to yourself by email or in a message, copy it on this phone, and press <strong>Paste</strong>. It works once, within 5 minutes.</p>" +
+    "<p>Nobody else can give you one, and neither can we. That keeps strangers out.</p></details>" +
+    '<p class="muted">New to Rehearse? <a href="./">See what it does</a>. Approving from a phone comes with the <a href="./#pricing">Pro plan</a>, and the first 7 days are free.</p>');
 }
 
-const codeOf = (typed) => typed.trim().replace(/^.*#1\./, "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, "");  // letters that look like a digit are none
+const codeOf = (typed) => {  // also out of the link, or of a message that has it in it. Letters that look like a digit are none
+  const [, it] = typed.match(/#1\.(\w{8})\b/) || typed.match(/\b(\w{4}-\w{4})\b/) || [, typed];
+  return it.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, "");
+};
+const isCode = (code) => /^[0-9A-HJKMNP-TV-Z]{8}$/.test(code);
+document.addEventListener("input", (e) => {  // whoever pastes the whole link sees the code that is in it
+  if (e.target.id === "code" && /#1\./.test(e.target.value) && isCode(codeOf(e.target.value))) e.target.value = codeOf(e.target.value).replace(/^..../, "$&-");
+});
+async function paste() {
+  let had;
+  try { had = await navigator.clipboard.readText(); } catch { return trouble("Your browser didn’t let this page see what you copied. Press long on the field, and choose “Paste”."); }
+  const code = codeOf(had);
+  if (!isCode(code)) return trouble("There is no code in what you copied last. Copy the code, or the link with it, and press Paste again.");
+  $("room").querySelectorAll(".told.bad").forEach((x) => x.remove());
+  $("code").value = code.replace(/^..../, "$&-");
+}
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   const code = codeOf($("code").value);
-  /^[0-9A-HJKMNP-TV-Z]{8}$/.test(code) ? pair(code) : trouble("The code from your computer has 8 letters and numbers. Look there once more.");
+  isCode(code) ? pair(code) : trouble("The code from your computer has 8 letters and numbers. Look there once more.");
 });
 
 // both show it, and the person says on the computer whether it is the same. This page may be left or closed meanwhile
@@ -316,6 +333,7 @@ document.addEventListener("click", (e) => {
   if (!t) return;
   const d = t.dataset;
   if (t.id === "app") return install();
+  if (t.id === "paste") return paste();
   if (t.id === "back") { $("stage").querySelectorAll("iframe").forEach((x) => x.remove()); shown = null; home(); computers.forEach(look); return; }
   if (d.open) { const [i, line] = d.open.split(" "), c = computers[+i]; show(c, c.found.find((f) => f.line === line)); return; }
   if (d.here) { pair(d.here); return; }

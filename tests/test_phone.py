@@ -616,6 +616,29 @@ class OnARealPage(InOneProcess):
         page.wait_for_selector("text=no longer knows this phone")
         self.assertEqual(self.problems, [])
 
+    def test_the_code_can_be_pasted(self):
+        self.phones(do="pair")
+        link, typed = self.s.phones.pairing.address, self.s.phones.pairing.typed
+        page = self.screen()
+        page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: {readText: async () => { if (!window.had) throw new Error('no'); return window.had; }}})")
+        page.goto(self.site + "/phone.html")
+        page.click("text=Where do I get the code?")
+        self.assertIn("Your own computer makes it", page.inner_text("details"))
+        page.click("#paste")
+        page.wait_for_selector('.told.bad:has-text("Press long on the field")')
+        for had, there in (("see you at eight", ""), (link, typed), ("Rehearse: %s It works once." % link, typed), ("Here it is: %s, for 5 minutes" % typed, typed), (typed.lower().replace("-", " "), typed)):
+            page.fill("#code", "")
+            page.evaluate("(had) => { window.had = had; }", had)
+            page.click("#paste")
+            page.wait_for_function("(there) => there ? document.getElementById('code').value === there : document.querySelector('.told.bad')", arg=there)
+            self.assertEqual(page.input_value("#code"), there, had)
+            self.assertEqual(page.locator('.told.bad:has-text("no code in what you copied")').count(), int(not there), had)
+        page.fill("#code", link)  # by hand, into the field
+        self.assertEqual(page.input_value("#code"), typed)
+        page.click("form .go")
+        page.wait_for_selector(".same")
+        self.assertEqual(self.problems, [])
+
     def test_it_can_be_installed_like_an_app(self):
         self.ok("write_file", path="a.txt", content="a\n")
         page = self.screen()
@@ -681,7 +704,7 @@ class OnARealPage(InOneProcess):
 class AnAlertOnAPhone(OnARealPage):
     """Google's push service can't be asked here, so its part is played. Everything else is what happens on a phone."""
     test_from_the_typed_code_to_the_approval = test_the_page_may_be_closed_before_the_computer_says_yes = None
-    test_it_can_be_installed_like_an_app = test_a_computer_is_not_asked_to_install_it = None
+    test_it_can_be_installed_like_an_app = test_a_computer_is_not_asked_to_install_it = test_the_code_can_be_pasted = None
 
     def how(self):
         if BROWSER != "chromium":
