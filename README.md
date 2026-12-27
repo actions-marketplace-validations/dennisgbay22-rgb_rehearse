@@ -237,8 +237,7 @@ Then leave Rehearse open on the computer, and go.
 - **Nothing slips past you on a small screen.** If some changes haven't been on it yet, **Apply** takes you to them first.
 - **Your keys and settings stay on the computer.** From the phone you can look, decide, undo and stop, and nothing else.
 - **You lost your phone?** Press **Remove** beside its name on the computer, and it's shut out at once. `rehearse phone remove` does the same.
-- **On Android,** it rings through your browser, and **Install app** at the top of the page puts Rehearse beside your other apps. **On an iPhone,** add the page to your
-  Home Screen first, and type the code there.
+- **On Android,** it rings through your browser. **On an iPhone,** add the page to your Home Screen first, and type the code there.
 
 With the [Team plan](#pricing) and up, several phones can be paired with one computer. All of them ring, and **the first answer counts. It isn't a vote:** one yes is
 enough, and the others then see what was decided. If nobody answers, your [escalation](#rules) reminds them all. Where several people have to say yes, use

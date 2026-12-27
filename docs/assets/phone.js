@@ -85,21 +85,11 @@ const elsewhere = iPhone && !homeScreen ? "home" : /; wv\)|FBA[NV]|Instagram|Lin
 const computers = [];  // {name, keys, line, found, state}
 let shown = null, wanted = "";  // the rehearsal in the frame: {computer, line, folder, kept, frame}
 
-// As an app of its own, beside the others. Android's browsers hand over their question for it when they think the time has come; until then, and in
-// those that never do, the browser's menu has it. An iPhone has only the menu, and welcome() says so there
-let mayInstall = Android && !homeScreen && !elsewhere, offer = null, written = "";
-const bar = (busy) => { $("app").hidden = !mayInstall || !!busy || !$("stage").hidden; };
-addEventListener("beforeinstallprompt", (e) => { if (mayInstall) { e.preventDefault(); offer = e; } });
-addEventListener("appinstalled", () => { mayInstall = false; offer = null; bar(); note("Rehearse is on this phone now, beside your other apps.", "app"); });
-if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((found) => { if (found.length) { mayInstall = false; bar(); } }, () => {});
-function install() {
-  if (!offer) return note("Open your browser’s menu, and choose “Install app” or “Add to Home screen”.", "app");
-  offer.prompt();
-  offer = null;  // it can be asked once
-}
+let written = "";
+addEventListener("beforeinstallprompt", (e) => e.preventDefault());  // the browser would lay its own "install this" over the changes. Its menu still has it
 
-const room = (html, busy) => {
-  $("stage").hidden = true; $("room").hidden = false; document.body.className = ""; $("back").hidden = true; $("name").textContent = "Rehearse"; bar(busy);
+const room = (html) => {
+  $("stage").hidden = true; $("room").hidden = false; document.body.className = ""; $("back").hidden = true; $("name").textContent = "Rehearse";
   if (written !== html) $("room").innerHTML = written = html;  // what stays the same isn't touched, so that nothing jumps under a finger
 };
 
@@ -108,7 +98,7 @@ function better(code) {  // the code isn't used up here, so that it still works 
     "An iPhone lets this page tell you that something waits only when it stands on your Home Screen. Press <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open Rehearse from there." :
     "This page is open inside another app, where it can’t tell you that something waits. Open your browser, and go to <strong>" + esc(location.host + location.pathname) + "</strong>.") +
     '</p><p>Then type this code there:</p><p class="same"><button data-copy="' + code.slice(0, 4) + "-" + code.slice(4) + '" title="Copy it">' + code.slice(0, 4) + "-" + code.slice(4) + "</button></p>" +
-    '<p><button class="link" data-here="' + code + '">Go on here, without alerts</button></p>', true);
+    '<p><button class="link" data-here="' + code + '">Go on here, without alerts</button></p>');
 }
 
 const small = () => Android && innerWidth > 1.4 * screen.width ? '<div class="told"><p>Is everything very small here? Then “Desktop site” is ticked in your browser’s menu. Untick it, and this page fits your phone.</p></div>' : "";
@@ -148,7 +138,7 @@ document.addEventListener("submit", (e) => {
 
 // both show it, and the person says on the computer whether it is the same. This page may be left or closed meanwhile
 const asking = (c) => room('<h1>Does your computer show this number?</h1><p class="same"><button data-copy="' + esc(c.number) + '" title="Copy it">' + esc(c.number) + "</button></p><p>If it does, press <strong>Yes, it’s my phone</strong> there. You can leave this page meanwhile.</p>" +
-  '<p><button class="link" data-forget="' + computers.indexOf(c) + '">Start again</button></p>', true);
+  '<p><button class="link" data-forget="' + computers.indexOf(c) + '">Start again</button></p>');
 
 function home() {
   const open = computers.find((c) => c.number);
@@ -195,13 +185,12 @@ async function forget(c) {
   computers.length ? home() : welcome();
 }
 
-function note(text, kind) {
+function trouble(text) {
   const p = document.createElement("div");
-  p.className = "told " + kind; p.textContent = text;
-  $("room").querySelectorAll(".told." + kind).forEach((x) => x.remove());
+  p.className = "told bad"; p.textContent = text;
+  $("room").querySelectorAll(".told.bad").forEach((x) => x.remove());
   $("room").prepend(p);
 }
-const trouble = (text) => note(text, "bad");
 
 // the review page itself, in a frame that can only ask for what the computer allows a phone
 
@@ -219,7 +208,7 @@ async function show(c, f) {
   frame.src = "phone/" + await newest(f.version) + ".html";
   $("stage").querySelectorAll("iframe").forEach((x) => x.remove());
   $("stage").append(frame);
-  $("room").hidden = true; $("stage").hidden = false; $("lost").hidden = true; $("back").hidden = false; bar();
+  $("room").hidden = true; $("stage").hidden = false; $("lost").hidden = true; $("back").hidden = false;
   document.body.className = "open";
   $("name").textContent = f.folder + ", " + c.name;
 }
@@ -291,7 +280,7 @@ const phoneName = () => {
 };
 
 async function pair(code) {
-  room("<h1>One moment</h1><p>Looking for your computer.</p>", true);
+  room("<h1>One moment</h1><p>Looking for your computer.</p>");
   const keys = await Sealed.keys(await Sealed.fromCode(code)), me = await Sealed.mine(), id = newId();
   let line, begun = false, ended = false, c = null;
   const fail = (text) => { if (ended) return; ended = true; line.close(); welcome(text); };
@@ -335,7 +324,6 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   const d = t.dataset;
-  if (t.id === "app") return install();
   if (t.id === "paste") return paste();
   if (t.id === "back") { $("stage").querySelectorAll("iframe").forEach((x) => x.remove()); shown = null; home(); computers.forEach(look); return; }
   if (d.open) { const [i, line] = d.open.split(" "), c = computers[+i]; show(c, c.found.find((f) => f.line === line)); return; }

@@ -514,16 +514,13 @@ class ThePageOfThisVersion(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "phone_pages.py"), "check"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_what_a_phone_is_told_when_it_installs_the_page_as_an_app(self):
+    def test_what_a_phone_is_told_when_somebody_puts_the_page_on_the_home_screen(self):
+        """An iPhone needs that for its alerts. On Android the browser's menu offers it."""
         with open(os.path.join(ROOT, "docs", "phone.webmanifest"), encoding="utf-8") as f:
             app = json.load(f)
         self.assertTrue(app["start_url"].startswith(app["scope"]), "it has to begin inside its own part of the website")
-        self.assertEqual(app["related_applications"], [{"platform": "webapp", "url": phone.SITE + "phone.webmanifest"}], "or the page can't tell that it is installed already")
-        for picture in app["icons"] + app["screenshots"]:
-            wide, high = size(os.path.join(ROOT, "docs", *picture["src"].split("/")))
-            self.assertEqual(picture["sizes"], "%dx%d" % (wide, high), picture["src"])
-            self.assertLessEqual(high / wide, 2.3, "Chrome leaves out pictures that are longer than that")
-        self.assertEqual(len({p["sizes"] for p in app["screenshots"]}), 1, "and those that aren't all alike")
+        for picture in app["icons"]:
+            self.assertEqual(picture["sizes"], "%dx%d" % size(os.path.join(ROOT, "docs", *picture["src"].split("/"))), picture["src"])
 
 
 @unittest.skipIf(sync_playwright is None, "Playwright isn't installed")
@@ -639,44 +636,19 @@ class OnARealPage(InOneProcess):
         page.wait_for_selector(".same")
         self.assertEqual(self.problems, [])
 
-    def test_it_can_be_installed_like_an_app(self):
+    def test_a_code_comes_into_a_page_that_is_open_already(self):
+        """Only the part after the # is new then, and a browser doesn't load the page again by itself. Nothing of the browser's own lies over it."""
         self.ok("write_file", path="a.txt", content="a\n")
         page = self.screen()
         page.goto(self.site + "/phone.html")
         page.wait_for_selector("#typed")
-        button = page.locator("#app")
-        if BROWSER == "webkit":  # an iPhone has no such button for a page to press
-            return self.assertFalse(button.is_visible())
-        self.assertTrue(button.is_visible())
-        if BROWSER == "chromium":
-            self.assertEqual(page.context.new_cdp_session(page).send("Page.getInstallabilityErrors")["installabilityErrors"], [])
-        button.click()  # before the browser has offered it, the page says where the browser has it
-        self.assertIn("Add to Home screen", page.inner_text(".told.app"))
-        offer = """() => { const e = new Event("beforeinstallprompt", {cancelable: true}); e.prompt = async () => { window.asked = (window.asked || 0) + 1; }; return dispatchEvent(e); }"""
-        self.assertFalse(page.evaluate(offer), "the browser is asked to wait for the button")
-        button.click()
-        button.click()  # an offer counts once, and then the browser's menu has it again
-        self.assertEqual(page.evaluate("window.asked"), 1)
+        self.assertFalse(page.evaluate("dispatchEvent(new Event('beforeinstallprompt', {cancelable: true}))"), "the browser is asked not to offer an app here")
         self.phones(do="pair")
-        page.goto(self.s.phones.pairing.address)  # the camera's link comes into the page that is open, where only the part after the # is new
+        page.goto(self.s.phones.pairing.address)
         page.wait_for_selector(".same")
-        self.assertFalse(button.is_visible(), "one thing at a time")
         until(lambda: self.phones()["pairing"].get("number"))
         self.phones(do="yes")
-        page.wait_for_selector("[data-open], #stage iframe")
-        self.assertEqual(button.is_visible(), not page.locator("#stage iframe").count())
-        self.review(page)
-        self.assertFalse(button.is_visible(), "over the changes there is no room for it")
-        page.click("#back")
-        page.evaluate("dispatchEvent(new Event('appinstalled'))")
-        self.assertFalse(button.is_visible())
-        for already in ("matchMedia = (q) => ({matches: q.includes('standalone')})", "navigator.getInstalledRelatedApps = async () => [{platform: 'webapp'}]"):
-            again = self.screen(page.context)
-            again.add_init_script(already)
-            again.goto(self.site + "/phone.html")
-            again.wait_for_selector("[data-open], #stage iframe")
-            again.wait_for_timeout(200)
-            self.assertFalse(again.locator("#app").is_visible(), already)
+        self.review(page).wait_for_selector("#list .item")
         self.assertEqual(self.problems, [])
 
     def test_a_phone_that_says_it_is_a_computer(self):
@@ -689,19 +661,11 @@ class OnARealPage(InOneProcess):
         self.phones(do="pair")
         page.goto(self.site + "/phone.html")
         page.wait_for_selector("text=Desktop site")
-        self.assertTrue(page.locator("#app").is_visible())
         page.fill("#code", self.s.phones.pairing.typed)
         page.click("form .go")
         page.wait_for_selector(".same")
         self.assertEqual(until(lambda: self.phones()["pairing"].get("name")), "Chrome on Android")
         self.assertEqual(self.problems, [])
-
-    def test_a_computer_is_not_asked_to_install_it(self):
-        page = self.browser.new_page()
-        page.set_default_timeout(WAIT)
-        page.goto(self.site + "/phone.html")
-        page.wait_for_selector("#typed")
-        self.assertFalse(page.locator("#app").is_visible())
 
     def test_the_page_may_be_closed_before_the_computer_says_yes(self):
         self.phones(do="pair")
