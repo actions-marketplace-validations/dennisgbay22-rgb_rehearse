@@ -78,14 +78,16 @@ class Line {
 // what the person sees
 
 // where a page can't show alerts: in Safari on an iPhone until it stands on the Home Screen, and inside another app
-const UA = navigator.userAgent, iPhone = /iPhone|iPad/.test(UA), homeScreen = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const UA = navigator.userAgent, homeScreen = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+// With "Desktop site" ticked in its menu, a phone's browser says that it is a computer. It still has a finger and no mouse
+const iPhone = /iPhone|iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), Android = /Android/.test(UA) || (/Linux/.test(UA) && matchMedia("(pointer: coarse)").matches);
 const elsewhere = iPhone && !homeScreen ? "home" : /; wv\)|FBA[NV]|Instagram|Line\//.test(UA) ? "browser" : "";
 const computers = [];  // {name, keys, line, found, state}
 let shown = null, wanted = "";  // the rehearsal in the frame: {computer, line, folder, kept, frame}
 
 // As an app of its own, beside the others. Android's browsers hand over their question for it when they think the time has come; until then, and in
 // those that never do, the browser's menu has it. An iPhone has only the menu, and welcome() says so there
-let mayInstall = /Android/.test(UA) && !homeScreen && !elsewhere, offer = null, written = "";
+let mayInstall = Android && !homeScreen && !elsewhere, offer = null, written = "";
 const bar = (busy) => { $("app").hidden = !mayInstall || !!busy || !$("stage").hidden; };
 addEventListener("beforeinstallprompt", (e) => { if (mayInstall) { e.preventDefault(); offer = e; } });
 addEventListener("appinstalled", () => { mayInstall = false; offer = null; bar(); note("Rehearse is on this phone now, beside your other apps.", "app"); });
@@ -109,9 +111,10 @@ function better(code) {  // the code isn't used up here, so that it still works 
     '<p><button class="link" data-here="' + code + '">Go on here, without alerts</button></p>', true);
 }
 
+const small = () => Android && innerWidth > 1.4 * screen.width ? '<div class="told"><p>Is everything very small here? Then “Desktop site” is ticked in your browser’s menu. Untick it, and this page fits your phone.</p></div>' : "";
 function welcome(trouble) {
   room((trouble ? '<div class="told bad"><p>' + trouble + "</p></div>" : "") +
-    "<h1>Approve from your phone</h1><p>Leave your desk while your AI works. Your phone tells you when something waits, shows you every change, and you decide there.</p>" +
+    small() + "<h1>Approve from your phone</h1><p>Leave your desk while your AI works. Your phone tells you when something waits, shows you every change, and you decide there.</p>" +
     (elsewhere === "home" ? '<div class="told"><p>On an iPhone, put this page on your Home Screen first: press <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open it from there. Only then may it alert you.</p></div>' : "") +
     "<ol><li>On the computer where your AI works, open Rehearse’s review page. Type <code>/rehearse:review</code> in your AI app (in Codex, <code>$rehearse:review</code>), or <code>rehearse review</code> in a terminal.</li><li>Press <strong>On your phone</strong>, at the top, and then <strong>Pair my phone</strong>.</li><li>Point this phone’s camera at the picture that it shows, and open the page that the camera finds.</li></ol>" +
     '<form id="typed"><label for="code">No camera? Type or paste the code from your computer</label><p class="muted">It stands under that picture and has 8 letters and numbers. Each one is new and works once.</p>' +
@@ -159,7 +162,7 @@ function home() {
       "<p>Nothing is open there right now. When Rehearse runs on it, and the computer is awake, its changes appear here by themselves.</p>";
     return h + '<div class="row">' + alertsButton(c, i) + '<button class="link" data-forget="' + i + '">Forget this computer</button></div></section>';
   });
-  room("<h1>" + (computers.some((c) => (c.found || []).some((f) => f.waiting)) ? "Waiting for you" : "All quiet") + "</h1>" + parts.join(""));
+  room(small() + "<h1>" + (computers.some((c) => (c.found || []).some((f) => f.waiting)) ? "Waiting for you" : "All quiet") + "</h1>" + parts.join(""));
 }
 
 const canAlert = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -283,7 +286,7 @@ function join(kept) {
 // pairing
 
 const phoneName = () => {
-  const ua = UA, on = /iPhone/.test(ua) ? "an iPhone" : /iPad/.test(ua) ? "an iPad" : /Android/.test(ua) ? "Android" : "a computer";
+  const ua = UA, on = /iPhone/.test(ua) ? "an iPhone" : /iPad/.test(ua) ? "an iPad" : iPhone ? "an iPhone or iPad" : Android ? "Android" : "a computer";
   return (/SamsungBrowser/.test(ua) ? "Samsung Internet" : /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "A browser") + " on " + on;
 };
 

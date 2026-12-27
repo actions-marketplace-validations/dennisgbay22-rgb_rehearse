@@ -679,6 +679,23 @@ class OnARealPage(InOneProcess):
             self.assertFalse(again.locator("#app").is_visible(), already)
         self.assertEqual(self.problems, [])
 
+    def test_a_phone_that_says_it_is_a_computer(self):
+        """So does Chrome when somebody has ticked "Desktop site", and every page is small then."""
+        context = self.browser.new_context(user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+                                           viewport={"width": 980, "height": 1990}, screen={"width": 412, "height": 915})
+        context.set_default_timeout(WAIT)
+        page = self.screen(context)
+        page.add_init_script("const real = matchMedia; window.matchMedia = (q) => q.includes('coarse') ? {matches: true} : real.call(window, q);")
+        self.phones(do="pair")
+        page.goto(self.site + "/phone.html")
+        page.wait_for_selector("text=Desktop site")
+        self.assertTrue(page.locator("#app").is_visible())
+        page.fill("#code", self.s.phones.pairing.typed)
+        page.click("form .go")
+        page.wait_for_selector(".same")
+        self.assertEqual(until(lambda: self.phones()["pairing"].get("name")), "Chrome on Android")
+        self.assertEqual(self.problems, [])
+
     def test_a_computer_is_not_asked_to_install_it(self):
         page = self.browser.new_page()
         page.set_default_timeout(WAIT)
@@ -705,6 +722,7 @@ class AnAlertOnAPhone(OnARealPage):
     """Google's push service can't be asked here, so its part is played. Everything else is what happens on a phone."""
     test_from_the_typed_code_to_the_approval = test_the_page_may_be_closed_before_the_computer_says_yes = None
     test_it_can_be_installed_like_an_app = test_a_computer_is_not_asked_to_install_it = test_the_code_can_be_pasted = None
+    test_a_phone_that_says_it_is_a_computer = None
 
     def how(self):
         if BROWSER != "chromium":
