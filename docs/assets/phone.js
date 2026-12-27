@@ -102,15 +102,18 @@ function better(code) {  // the code isn't used up here, so that it still works 
 }
 
 const small = () => Android && innerWidth > 1.4 * screen.width ? '<div class="told"><p>Is everything very small here? Then “Desktop site” is ticked in your browser’s menu. Untick it, and this page fits your phone.</p></div>' : "";
+let byHand = false;  // whoever has given a code by hand finds the field open again
 function welcome(trouble) {
+  const onItsOwn = iPhone && homeScreen;  // there the camera can't lead back to this page, so the code is the way
+  const form = '<form id="typed"><label for="code">Type or paste the code from your computer</label><p class="muted">It stands below the picture, has 8 letters and numbers, and works once, within 5 minutes. You can also send it to yourself in a message, copy it on this phone, and press Paste.</p>' +
+    '<div class="row"><input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>' + (navigator.clipboard && navigator.clipboard.readText ? '<button type="button" class="quiet" id="paste">Paste</button>' : "") + '<button class="go">Pair</button></div></form>' +
+    '<p class="muted">Only your own computer can give you a code. That keeps strangers out.</p>';
   room((trouble ? '<div class="told bad"><p>' + trouble + "</p></div>" : "") +
     small() + "<h1>Approve from your phone</h1><p>Leave your desk while your AI works. Your phone tells you when something waits, shows you every change, and you decide there.</p>" +
     (elsewhere === "home" ? '<div class="told"><p>On an iPhone, put this page on your Home Screen first: press <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open it from there. Only then may it alert you.</p></div>' : "") +
-    "<ol><li>On the computer where your AI works, open Rehearse’s review page. Type <code>/rehearse:review</code> in your AI app (in Codex, <code>$rehearse:review</code>), or <code>rehearse review</code> in a terminal.</li><li>Press <strong>On your phone</strong>, at the top, and then <strong>Pair my phone</strong>.</li><li>Point this phone’s camera at the picture that it shows, and open the page that the camera finds.</li></ol>" +
-    '<form id="typed"><label for="code">No camera? Type or paste the code from your computer</label><p class="muted">It stands under that picture and has 8 letters and numbers. Each one is new and works once.</p>' +
-    '<div class="row"><input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>' + (navigator.clipboard && navigator.clipboard.readText ? '<button type="button" class="quiet" id="paste">Paste</button>' : "") + '<button class="go">Pair</button></div></form>' +
-    "<details><summary>Where do I get the code?</summary><p><strong>Your own computer makes it,</strong> and it stands there under the picture, with a button that copies it. To bring it here, send it to yourself by email or in a message, copy it on this phone, and press <strong>Paste</strong>. It works once, within 5 minutes.</p>" +
-    "<p>Nobody else can give you one, and neither can we. That keeps strangers out.</p></details>" +
+    "<ol><li>On the computer where your AI works, open Rehearse’s review page. Type <code>/rehearse:review</code> in your AI app (in Codex, <code>$rehearse:review</code>), or <code>rehearse review</code> in a terminal.</li><li>Press <strong>On your phone</strong>, at the top, and then <strong>Pair my phone</strong>.</li><li>" +
+    (onItsOwn ? "Type or paste the code that stands below the picture." : "Point this phone’s camera at the picture that it shows, and open the page that the camera finds.") + "</li></ol>" +
+    (onItsOwn ? form : "<details" + (byHand ? " open" : "") + "><summary>Can’t scan it? Use the code instead</summary>" + form + "</details>") +
     '<p class="muted">New to Rehearse? <a href="./">See what it does</a>. Approving from a phone comes with the <a href="./#pricing">Pro plan</a>, and the first 7 days are free.</p>');
 }
 
@@ -133,6 +136,7 @@ async function paste() {
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   const code = codeOf($("code").value);
+  byHand = true;
   isCode(code) ? pair(code) : trouble("The code from your computer has 8 letters and numbers. Look there once more.");
 });
 
@@ -190,6 +194,7 @@ function trouble(text) {
   p.className = "told bad"; p.textContent = text;
   $("room").querySelectorAll(".told.bad").forEach((x) => x.remove());
   $("room").prepend(p);
+  p.scrollIntoView({block: "nearest"});  // the field is further down, and a keyboard may lie over half the page
 }
 
 // the review page itself, in a frame that can only ask for what the computer allows a phone

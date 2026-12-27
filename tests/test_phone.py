@@ -578,6 +578,12 @@ class OnARealPage(InOneProcess):
             page.click("[data-open]")
         return page.wait_for_selector("#stage iframe").content_frame()
 
+    def by_hand(self, page):
+        """The camera is the way. The code has its place behind a small line."""
+        page.wait_for_selector("summary")
+        self.assertFalse(page.locator("#code").is_visible())
+        page.click("summary")
+
     def test_from_the_typed_code_to_the_approval(self):
         for i in range(7):
             self.ok("write_file", path="note %d with a name that takes some room.txt" % i, content="%d\n" % i)
@@ -585,6 +591,7 @@ class OnARealPage(InOneProcess):
         desk.click('[data-phone="pair"]')
         typed = desk.inner_text(".typed")
         page.goto(self.site + "/phone.html")
+        self.by_hand(page)
         page.fill("#code", "wrong")
         page.click("form .go")
         self.assertIn("8 letters and numbers", page.inner_text(".told.bad"))
@@ -619,8 +626,8 @@ class OnARealPage(InOneProcess):
         page = self.screen()
         page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: {readText: async () => { if (!window.had) throw new Error('no'); return window.had; }}})")
         page.goto(self.site + "/phone.html")
-        page.click("text=Where do I get the code?")
-        self.assertIn("Your own computer makes it", page.inner_text("details"))
+        self.by_hand(page)
+        self.assertIn("Only your own computer can give you a code", page.inner_text("details"))
         page.click("#paste")
         page.wait_for_selector('.told.bad:has-text("Press long on the field")')
         for had, there in (("see you at eight", ""), (link, typed), ("Rehearse: %s It works once." % link, typed), ("Here it is: %s, for 5 minutes" % typed, typed), (typed.lower().replace("-", " "), typed)):
@@ -641,7 +648,7 @@ class OnARealPage(InOneProcess):
         self.ok("write_file", path="a.txt", content="a\n")
         page = self.screen()
         page.goto(self.site + "/phone.html")
-        page.wait_for_selector("#typed")
+        page.wait_for_selector("summary")
         self.assertFalse(page.evaluate("dispatchEvent(new Event('beforeinstallprompt', {cancelable: true}))"), "the browser is asked not to offer an app here")
         self.phones(do="pair")
         page.goto(self.s.phones.pairing.address)
@@ -649,6 +656,32 @@ class OnARealPage(InOneProcess):
         until(lambda: self.phones()["pairing"].get("number"))
         self.phones(do="yes")
         self.review(page).wait_for_selector("#list .item")
+        self.assertEqual(self.problems, [])
+
+    def test_where_the_code_is_the_way(self):
+        """On an iPhone's Home Screen: the camera opens Safari, which can't lead back to the page there. And for whoever has begun with a code."""
+        like = dict(self.pw.devices["iPhone 15"])
+        like.pop("default_browser_type")
+        if BROWSER == "firefox":
+            like.pop("is_mobile")
+        context = self.browser.new_context(**like)
+        context.set_default_timeout(WAIT)
+        safari, page = self.screen(context), self.screen(context)
+        safari.goto(self.site + "/phone.html")
+        safari.wait_for_selector("text=put this page on your Home Screen first")
+        self.by_hand(safari)
+        page.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
+        page.goto(self.site + "/phone.html")
+        page.wait_for_selector("#code")
+        self.assertEqual(page.locator("summary").count(), 0)
+        self.assertIn("the code that stands below the picture", page.inner_text("ol"))
+        self.phones(do="pair")
+        typed = self.s.phones.pairing.typed
+        self.phones(do="cancel")
+        safari.fill("#code", typed)
+        safari.click("form .go")
+        safari.wait_for_selector(".told.bad:has-text('new one')")
+        self.assertTrue(safari.locator("#code").is_visible())
         self.assertEqual(self.problems, [])
 
     def test_a_phone_that_says_it_is_a_computer(self):
@@ -661,6 +694,7 @@ class OnARealPage(InOneProcess):
         self.phones(do="pair")
         page.goto(self.site + "/phone.html")
         page.wait_for_selector("text=Desktop site")
+        self.by_hand(page)
         page.fill("#code", self.s.phones.pairing.typed)
         page.click("form .go")
         page.wait_for_selector(".same")
