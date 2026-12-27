@@ -684,6 +684,40 @@ class OnARealPage(InOneProcess):
         self.assertTrue(safari.locator("#code").is_visible())
         self.assertEqual(self.problems, [])
 
+    def test_one_more_computer(self):
+        """Dennis couldn't find where a code goes: his phone still had a computer on its list, and there was no way from the list to the field."""
+        FromThePhone.plans(self, "team")
+        page = self.screen()
+        page.goto(self.site + "/phone.html")
+
+        def pair():
+            self.phones(do="pair")
+            self.by_hand(page) if not page.locator("#code").is_visible() else None
+            page.fill("#code", self.s.phones.pairing.typed)
+            page.click("form .go")
+            page.wait_for_selector(".same")
+            until(lambda: self.phones()["pairing"].get("number"))
+            self.phones(do="yes")
+        pair()
+        self.review(page).wait_for_selector("text=Nothing is waiting yet")
+        page.click("#back")
+        page.click("[data-more]")
+        page.wait_for_selector("summary, #code")
+        page.evaluate("() => { computers.forEach(look); }")  # news of the first computer
+        page.wait_for_timeout(900)
+        self.assertEqual(page.locator("#typed").count(), 1)
+        page.click("#back")
+        page.wait_for_selector("text=Forget this computer")
+        self.assertFalse(page.locator("#back").is_visible())
+        page.click("[data-more]")
+        pair()
+        until(lambda: len(self.book()) == 2)
+        page.wait_for_function("() => computers.length === 2 && !computers.some((c) => c.number)")
+        if page.locator("#stage iframe").count():
+            page.click("#back")
+        page.wait_for_function("() => document.querySelectorAll('.computer').length === 2")
+        self.assertEqual(self.problems, [])
+
     def test_a_phone_that_says_it_is_a_computer(self):
         """So does Chrome when somebody has ticked "Desktop site", and every page is small then."""
         context = self.browser.new_context(user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",

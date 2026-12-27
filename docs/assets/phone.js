@@ -103,6 +103,7 @@ function better(code) {  // the code isn't used up here, so that it still works 
 
 const small = () => Android && innerWidth > 1.4 * screen.width ? '<div class="told"><p>Is everything very small here? Then “Desktop site” is ticked in your browser’s menu. Untick it, and this page fits your phone.</p></div>' : "";
 let byHand = false;  // whoever has given a code by hand finds the field open again
+let adding = false;  // one more computer is being paired, and news of the others doesn't take the page away meanwhile
 function welcome(trouble) {
   const onItsOwn = iPhone && homeScreen;  // there the camera can't lead back to this page, so the code is the way
   const form = '<form id="typed"><label for="code">Type or paste the code from your computer</label><p class="muted">It stands below the picture, has 8 letters and numbers, and works once, within 5 minutes. You can also send it to yourself in a message, copy it on this phone, and press Paste.</p>' +
@@ -115,6 +116,7 @@ function welcome(trouble) {
     (onItsOwn ? "Type or paste the code that stands below the picture." : "Point this phone’s camera at the picture that it shows, and open the page that the camera finds.") + "</li></ol>" +
     (onItsOwn ? form : "<details" + (byHand ? " open" : "") + "><summary>Can’t scan it? Use the code instead</summary>" + form + "</details>") +
     '<p class="muted">New to Rehearse? <a href="./">See what it does</a>. Approving from a phone comes with the <a href="./#pricing">Pro plan</a>, and the first 7 days are free.</p>');
+  $("back").hidden = !adding;
 }
 
 const codeOf = (typed) => {  // also out of the link, or of a message that has it in it. Letters that look like a digit are none
@@ -145,6 +147,7 @@ const asking = (c) => room('<h1>Does your computer show this number?</h1><p clas
   '<p><button class="link" data-forget="' + computers.indexOf(c) + '">Start again</button></p>');
 
 function home() {
+  if (adding) return;
   const open = computers.find((c) => c.number);
   if (open) return asking(open);
   const parts = computers.map((c, i) => {
@@ -156,7 +159,7 @@ function home() {
       "<p>Nothing is open there right now. When Rehearse runs on it, and the computer is awake, its changes appear here by themselves.</p>";
     return h + '<div class="row">' + alertsButton(c, i) + '<button class="link" data-forget="' + i + '">Forget this computer</button></div></section>';
   });
-  room(small() + "<h1>" + (computers.some((c) => (c.found || []).some((f) => f.waiting)) ? "Waiting for you" : "All quiet") + "</h1>" + parts.join(""));
+  room(small() + "<h1>" + (computers.some((c) => (c.found || []).some((f) => f.waiting)) ? "Waiting for you" : "All quiet") + "</h1>" + parts.join("") + '<p><button class="link" data-more>Pair another computer</button></p>');
 }
 
 const canAlert = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -258,6 +261,7 @@ async function look(c) {
     if (shown) return;
     const all = computers.flatMap((x) => (x.found || []).map((f) => [x, f])), mine = c.found.filter((f) => f.waiting);
     if (wanted === c.keys.room && c.found.length) { wanted = ""; if (mine.length === 1 || c.found.length === 1) return show(c, mine[0] || c.found[0]); }
+    if (adding || computers.some((x) => x.number)) return home();
     if (!c.alerts && canAlert()) return home();  // first things first: without alerts, nobody knows when to look
     all.length === 1 && !computers.some((x) => x.state === "looking") ? show(...all[0]) : home();
   } finally {
@@ -301,6 +305,7 @@ async function pair(code) {
           line.ws.send(await Sealed.close(keys.out, Sealed.pack({ask: "key", id, key: b64(me.public)})));
           await keep(kept);  // from here on nothing depends on this page staying open: once the computer says yes, it can be found under the new key
           c = join(kept);
+          adding = false;
           asking(c);
         } else if (head.paired === false) {
           if (c) { c.line.close(); computers.splice(computers.indexOf(c), 1); await book.drop(c.keys.room); }
@@ -330,9 +335,10 @@ document.addEventListener("click", (e) => {
   if (!t) return;
   const d = t.dataset;
   if (t.id === "paste") return paste();
-  if (t.id === "back") { $("stage").querySelectorAll("iframe").forEach((x) => x.remove()); shown = null; home(); computers.forEach(look); return; }
+  if (t.id === "back") { adding = false; $("stage").querySelectorAll("iframe").forEach((x) => x.remove()); shown = null; home(); computers.forEach(look); return; }
   if (d.open) { const [i, line] = d.open.split(" "), c = computers[+i]; show(c, c.found.find((f) => f.line === line)); return; }
   if (d.here) { pair(d.here); return; }
+  if ("more" in d) { adding = true; welcome(); return; }
   if (d.copy) { navigator.clipboard.writeText(d.copy).then(() => { t.textContent = "Copied"; setTimeout(() => { t.textContent = d.copy; }, 1200); }, () => {}); return; }
   if (d.forget) { t.disabled = true; forget(computers[+d.forget]); return; }
   if (d.alerts) {
