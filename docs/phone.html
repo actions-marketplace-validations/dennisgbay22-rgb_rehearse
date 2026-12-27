@@ -29,6 +29,7 @@ ol{margin:0 0 20px;padding-left:22px}li{margin:0 0 8px}
 button{font:inherit;cursor:pointer}
 .go{background:var(--go);color:#fff;border:0;border-radius:8px;padding:13px 20px;font-weight:600;width:100%}
 .quiet{background:none;border:1px solid var(--rule);border-radius:8px;padding:9px 14px;color:var(--ink)}
+#app{flex:none;border-color:var(--go);color:var(--go);font-weight:600}
 .link{background:none;border:0;padding:4px 0;color:var(--ref);text-decoration:underline;text-underline-offset:2px}
 .same{font:600 52px/1.2 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.02em;margin:22px 0}
 .same button{font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;background:none;border:0;padding:0;color:inherit}
@@ -49,7 +50,7 @@ body.open{height:100dvh;overflow:hidden}
 </style>
 </head>
 <body>
-<header class="top"><a class="brand" href="./"><img src="assets/mark-on-light.svg" alt=""><span id="name">Rehearse</span></a><button class="quiet" id="back" hidden>All</button></header>
+<header class="top"><a class="brand" href="./"><img src="assets/mark-on-light.svg" alt=""><span id="name">Rehearse</span></a><button class="quiet" id="app" hidden>Install app</button><button class="quiet" id="back" hidden>All</button></header>
 <main id="room" aria-live="polite"><p class="muted">One moment.</p></main>
 <div id="stage" hidden><div id="lost" role="status" hidden></div></div>
 <noscript><p style="padding:18px">This page needs JavaScript, which opens the sealed messages of your computer.</p></noscript>
